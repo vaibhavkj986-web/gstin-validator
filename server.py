@@ -17,9 +17,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 from solver import solve  # noqa: E402
-from openpyxl import Workbook  # noqa: E402
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side  # noqa: E402
-from openpyxl.utils import get_column_letter  # noqa: E402
 
 HOST = '0.0.0.0'
 PORT = int(os.environ.get('PORT', 8765))
@@ -67,6 +64,7 @@ class Portal:
         self.queries = 0
 
     def ensure(self):
+        self.last_used = time.time()
         if self.page is not None:
             return
         from playwright.sync_api import sync_playwright
@@ -74,7 +72,9 @@ class Portal:
             self.pw = sync_playwright().start()
         self.browser = self.pw.chromium.launch(
             headless=True,
-            args=['--no-sandbox', '--disable-blink-features=AutomationControlled'])
+            args=['--no-sandbox', '--disable-blink-features=AutomationControlled',
+                  '--disable-dev-shm-usage', '--disable-gpu',
+                  '--no-first-run', '--disable-extensions'])
         ctx = self.browser.new_context(user_agent=UA, viewport={'width': 1280, 'height': 900})
         self.page = ctx.new_page()
         self.page.goto('https://services.gst.gov.in/services/searchtp',
@@ -268,6 +268,20 @@ def worker():
 threading.Thread(target=worker, daemon=True).start()
 
 
+def _portal_reaper():
+    """Close the idle browser after 10 min so free-tier RAM stays low."""
+    while True:
+        time.sleep(60)
+        try:
+            if portal.page is not None and time.time() - getattr(portal, 'last_used', 0) > 600:
+                portal.reset()
+        except Exception:
+            pass
+
+
+threading.Thread(target=_portal_reaper, daemon=True).start()
+
+
 # ----------------------------------------------------------------- http ----
 class Handler(BaseHTTPRequestHandler):
 
@@ -397,6 +411,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # ----------------------------------------------------------- export ----
     def _build_xlsx(self, rows):
+        from openpyxl import Workbook
+        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+        from openpyxl.utils import get_column_letter
         wb = Workbook()
         ws = wb.active
         ws.title = 'GSTIN Validation'

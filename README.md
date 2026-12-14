@@ -1,5 +1,7 @@
 # GSTIN Validator — Live Website + Excel Export
 
+> Built by **Vaibhav Jain** — CA Finalist
+
 Validate GSTINs against the **Indian GST portal** (`services.gst.gov.in`) from a web UI and export the results as a styled **Excel report**.
 
 - Paste up to **600 GSTINs** per run — format + check-digit precheck before hitting the portal

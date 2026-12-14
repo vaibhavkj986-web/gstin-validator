@@ -2,11 +2,17 @@
 import io
 import numpy as np
 from PIL import Image
-from scipy import ndimage
 from rapidocr_onnxruntime import RapidOCR
 
-_ocr = RapidOCR()
-_ocr.text_score = 0.0
+_ocr = None
+
+
+def _get_ocr():
+    global _ocr
+    if _ocr is None:
+        _ocr = RapidOCR()
+        _ocr.text_score = 0.0
+    return _ocr
 
 def load_gray(src):
     if isinstance(src, bytes):
@@ -21,17 +27,30 @@ def load_gray(src):
     gray = np.where(red, 255.0, gray)
     return gray
 
+def _morph_open(binary):
+    """3x3 binary opening — identical to scipy.ndimage.binary_opening."""
+    p = np.pad(binary, 1, constant_values=False)
+    er = (p[0:-2, 0:-2] & p[0:-2, 1:-1] & p[0:-2, 2:] &
+          p[1:-1, 0:-2] & p[1:-1, 1:-1] & p[1:-1, 2:] &
+          p[2:, 0:-2] & p[2:, 1:-1] & p[2:, 2:])
+    pe = np.pad(er, 1, constant_values=False)
+    return (pe[0:-2, 0:-2] | pe[0:-2, 1:-1] | pe[0:-2, 2:] |
+            pe[1:-1, 0:-2] | pe[1:-1, 1:-1] | pe[1:-1, 2:] |
+            pe[2:, 0:-2] | pe[2:, 1:-1] | pe[2:, 2:])
+
+
 def strip_canvas(gray, x0=8, x1=145, y0=1, y1=48, thr=60):
     binary = gray < thr
-    opened = ndimage.binary_opening(binary, structure=np.ones((3, 3)))
+    opened = _morph_open(binary)
     zone = np.zeros_like(opened)
     zone[y0:y1, x0:x1] = True
     m = opened & zone
     return np.where(m, 0, 255).astype(np.uint8)
 
 def _rec(img_rgb, det=False):
-    _ocr.use_text_det = det
-    res, _ = _ocr(img_rgb)
+    ocr = _get_ocr()
+    ocr.use_text_det = det
+    res, _ = ocr(img_rgb)
     if not res:
         return ""
     return "".join(t for _, t, _ in res)
