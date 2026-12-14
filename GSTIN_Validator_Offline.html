@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GSTIN Validator — Offline Edition</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#1b2430; --muted:#66707f;
+    --line:#e3e8f0; --brand:#14509b; --brand2:#0d3c78;
+    --green:#137a3f; --greenbg:#e3f6ea; --amber:#9a6700; --amberbg:#fff3d6;
+    --red:#b3261e; --redbg:#fdeceb; --blue:#0b57d0; --bluebg:#e8f0fe;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  header{background:linear-gradient(135deg,var(--brand2),var(--brand));
+    color:#fff;padding:22px 0 20px;box-shadow:0 2px 8px rgba(13,60,120,.25)}
+  header .wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+  header h1{margin:0;font-size:24px;letter-spacing:.2px}
+  header p{margin:6px 0 0;opacity:.85;font-size:13.5px}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+  .card h2{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+  .card h2 .num{background:var(--brand);color:#fff;width:22px;height:22px;border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;flex:none}
+  textarea{width:100%;min-height:130px;resize:vertical;padding:12px 14px;border:1.5px solid var(--line);
+    border-radius:8px;font:14px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);background:#fbfcfe}
+  textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(20,80,155,.12)}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  button{border:none;border-radius:8px;padding:10px 18px;font-size:14.5px;font-weight:600;
+    cursor:pointer;transition:.15s;background:#e9edf3;color:var(--ink)}
+  button:hover:not(:disabled){filter:brightness(.96)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--brand);color:#fff}
+  button.primary:hover:not(:disabled){background:var(--brand2);filter:none}
+  button.ghost{background:transparent;border:1.5px solid var(--line);color:var(--muted)}
+  .stats{font-size:13.5px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .stats b{color:var(--ink)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:600}
+  .pill.ok{background:var(--greenbg);color:var(--green)}
+  .pill.warn{background:var(--amberbg);color:var(--amber)}
+  .pill.bad{background:var(--redbg);color:var(--red)}
+  .pill.info{background:var(--bluebg);color:var(--blue)}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .tablewrap{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:8px}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:860px}
+  thead th{position:sticky;top:0;background:#f0f3f9;color:#394457;font-size:12.5px;text-align:left;
+    padding:10px 10px;border-bottom:2px solid var(--line);white-space:nowrap;z-index:2}
+  tbody td{padding:9px 10px;border-bottom:1px solid #eef1f6;vertical-align:top}
+  tbody tr:hover{background:#f7f9fd}
+  td.gstin{font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:nowrap}
+  .st{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+  .st.valid{background:var(--greenbg);color:var(--green)}
+  .st.checksum{background:var(--amberbg);color:var(--amber)}
+  .st.format{background:var(--redbg);color:var(--red)}
+  .empty{padding:26px;text-align:center;color:var(--muted);font-size:14px}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  footer{max-width:1100px;margin:8px auto 26px;padding:0 20px;color:var(--muted);font-size:12.5px;text-align:center}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+    background:#1b2430;color:#fff;padding:11px 20px;border-radius:9px;font-size:14px;
+    box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.3s;z-index:50}
+  .toast.show{opacity:1}
+  .note{background:var(--bluebg);border:1px solid #c9dcfb;border-radius:8px;
+    padding:10px 14px;font-size:13.5px;color:#0a3d91;margin-bottom:16px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>GSTIN Validator <span class="pill info" style="vertical-align:middle">OFFLINE</span></h1>
+    <p>GSTIN format + mod-36 check-digit validation · Excel / CSV export · runs entirely in your browser</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="note">
+    <b>Offline edition</b> — this file needs no server and no internet. It validates GSTIN
+    <i>format and check digit</i> locally and exports Excel from your browser.
+    For <b>live GST portal status</b> (trade name, Active/Cancelled), use the online version in the chat.
+  </div>
+
+  <div class="card">
+    <h2><span class="num">1</span> Enter GSTINs</h2>
+    <textarea id="input" spellcheck="false" placeholder="Paste GSTINs here — one per line, or separated by commas / spaces&#10;&#10;e.g.&#10;33AAACI7351P1ZA&#10;27AACU0564G1ZH, 07ACYPP6984E1Z3"></textarea>
+    <div class="row">
+      <button class="primary" onclick="runValidate()">Validate GSTINs</button>
+      <button class="ghost" onclick="loadFullList()">Load 513 GSTINs</button>
+      <button class="ghost" onclick="loadSample()">Load sample</button>
+      <button class="ghost" onclick="clearAll()">Clear</button>
+      <span class="stats" id="parseStats">No GSTINs entered</span>
+    </div>
+    <div class="hint">
+      Checks applied: 15-character structure (2-digit state + 10-char PAN + entity + Z + check),
+      character classes at every position, and the <b>mod-36 check digit</b> — with the corrected
+      GSTIN suggested when the check digit fails.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0"><span class="num">2</span> Results <span class="pill info" id="countPill" style="display:none"></span></h2>
+      <div class="row" style="margin:0">
+        <button class="primary" id="btnExport" disabled onclick="exportXlsx()">⬇ Export Excel</button>
+        <button class="ghost" id="btnCsv" disabled onclick="copyCsv()">📋 Copy CSV</button>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>GSTIN</th><th>Status</th><th>State</th><th>Details</th></tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="5" class="empty">Results will appear here after you validate.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Fully self-contained file — works from a USB stick, no installation, no internet required ·
+  Excel export uses a built-in writer (no libraries)
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* ---------------- embedded corrected list ---------------- */
+const FULL_LIST = ["33AAACI7351P1ZA","22AAACI7904G1ZX","07AABCI3613B1Z8","07AABCF0353R1ZF","07AABCI5190B1ZW","07AABCI2080E1ZZ","07AACCN2116K1ZN","07AACCD4953E1ZT","06AACCI2446R1Z7","06AABCF0353R1ZH","06AABCI5190B1ZY","06AACCD4953E1ZV","04AABCI5559G1ZN","22AABCI5559G1ZP","07AABCI5559G1ZH","06AABCI5559G1ZJ","29AABCI5559G1ZB","32AABCI5559G1ZO","27AABCI5559G1ZF","21AABCI5559G1ZR","03AABCI5559G1ZP","36AABCI5559G1ZG","09AABCI5559G1ZD","05AABCI5559G1ZL","19AABCI5559G1ZC","08AABCI5559G1ZF","34AABCI5559G1ZK","29AACCI2446R1ZZ","02AABCI5559G1ZR","27AADCI6523Q1Z2","08AAACS8577K1ZP","07AAACP1206G1ZZ","04AADCA1701E1ZL","22AADCA1701E1ZN","07AADCA1701E2ZE","24AADCA1701E1ZJ","06AADCA1701E1ZH","29AADCA1701E1Z9","23AADCA1701E1ZL","27AADCA1701E1ZD","03AADCA1701E1ZN","08AADCA1701E1ZD","33AADCA1701E1ZK","09AADCA1701E1ZB","05AADCA1701E1ZJ","19AADCA1701E1ZA","37AAACI7351P1Z2","04AAACI7351P1ZB","07AAACI7351P1Z5","24AAACI7351P1Z9","06AAACI7351P1Z7","29AAACI7351P1ZZ","23AAACI7351P1ZB","27AAACI7351P1Z3","21AAACI7351P1ZF","03AAACI7351P1ZD","08AAACI7351P1Z3","36AAACI7351P1Z4","09AAACI7351P1Z1","05AAACI7351P1Z9","19AAACI7351P1Z0","37AABCR6747B1ZF","04AABCR6747B1ZO","22AABCR6747B1ZQ","07AABCR6747B1ZI","24AABCR6747B1ZM","06AABCR6747B1ZK","29AABCR6747B1ZC","23AABCR6747B1ZO","27AABCR6747B1ZG","03AABCR6747B1ZQ","08AABCR6747B1ZG","33AABCR6747B1ZN","36AABCR6747B1ZH","09AABCR6747B1ZE","05AABCR6747B1ZM","19AABCR6747B1ZD","04AAJCS4517L1Z6","07AAJCS4517L1Z0","24AAJCS4517L1Z4","29AAJCS4517L1ZU","23AAJCS4517L1Z6","27AAJCS4517L1ZY","08AAJCS4517L1ZY","33AAJCS4517L1Z5","36AAJCS4517L1ZZ","09AAJCS4517L1ZW","05AAJCS4517L1Z4","19AAJCS4517L1ZV","03AAJCS4517L1Z8","06AAJCS4517L1Z2","27AAACI7904G1ZN","36AAACI7904G1ZO","09AAACI7904G1ZL","37AAACI7904G1ZM","04AAACI7904G1ZV","07AAACI7904G1ZP","24AAACI7904G1ZT","06AAACI7904G1ZR","29AAACI7904G1ZJ","23AAACI7904G1ZV","03AAACI7904G1ZX","08AAACI7904G1ZN","33AAACI7904G2ZT","05AAACI7904G1ZT","19AAACI7904G1ZK","27AADCB6018P1ZD","27AAACU0564G1ZH","27AAACI1223J1ZW","07AAACI1607G1Z1","08AAACC6106G2Z0","27AAACC6106G4ZY","27AAACP0165G3ZN","08AAACU3561B2ZN","27AAACU3561B2ZN","07AAECA3175B1Z4","27AAACI1195H6ZH","27AAACH8755L1Z2","27AAACB1534F2Z5","27AAACK4409J1ZK","20AADCA1701E1ZR","27AAACC2498P4Z0","03AABCT3335M1ZF","27AAACY2068D1ZG","27AAACB0472C1Z9","08AAACB0472C1Z9","27AAACS8577K2ZO","33AAACI1607G2Z5","27AAACD1977A3ZX","06AAYCS5160Q2ZB","27AABCE9808N2Z3","37AAACH8755L1Z1","04AAACH8755L1ZA","07AAACH8755L1Z4","24AAACH8755L1Z8","06AAACH8755L1Z6","29AAACH8755L1ZY","23AAACH8755L1ZA","33AAACH8755L1Z9","36AAACH8755L1Z3","09AAACH8755L1Z0","19AAACH8755L1ZZ","08AAACH2702H1Z0","02ACEPG1858Q1ZG","24BWKPP6305E1ZM","09IVNPS4088A1ZZ","09EVGPS7541H1Z0","09ADJPR5471L1ZT","21AVLPB5927H1ZS","05BFXPK8525H1ZX","07AAKFB7842D1ZH","24AGXPB4220A2ZY","24BYGPS1396Q1ZL","05CQFPS6051L1ZH","09ELYPS9136Q2ZF","08AAGCR0721C1ZV","05FFHPS5378A2Z9","06CEZPS9721R1Z1","09AVBPJ1089L1ZA","09AFIPV1061P1ZS","27ABBCS8116Q1ZR","07BNXPS8174G2Z0","06AAJFO5987F1ZT","29AJIPR9553L1Z8","09AIGPN2646B1ZF","08ADJPR5826M1ZU","24AFQPS3469C1Z6","27AAHCN8887E1ZV","24ATCPC0440R1ZV","29AFBPH1553H1ZN","33AAECF7619P1Z6","07MSQPK0084G1ZA","24CPTPP0275E1ZP","24AASFJ9877E1ZO","07AMCPM4953C1Z8","03AQAPS6400N2ZU","09ARYPK5830D2ZD","09ACCPA2534P1ZL","36AYJPK9275A1Z9","24ARZPG5809K1Z7","06BIJPK3866N1ZN","37BDOPC5847H1Z8","29AAECL7493D1Z6","29AATFJ8188K1Z6","36ABQPA5852M2Z6","27AAOFM5029P1ZK","27ABXPM1922F1ZF","09CCVPR9571C1ZR","27ARZPB1193P1ZZ","09ADUPG8472F1ZZ","29ANBPS8399A1ZJ","09ERBPA7573J1ZI","09AHYPG1918Q1ZF","37NEHPS9949G1ZC","08JNTPS6522L1ZW","23AVUPT0320M1Z9","24BPXPA8815A1ZZ","08LVXPS4625L1ZA","27AAKCP4224C1ZN","24BMGPK3507B1ZN","09GDEPS0823Q1ZV","07AATPS6185M1ZL","07BGPPA9768M2ZI","23BMOPD8334D2Z8","23ACBPB1624N1Z2","06BTAPK7891M1Z3","09BBRPR2164R1ZK","27AJKPR0665H1ZW","05ABCFK4552A1ZV","07AXVPS6589C3ZJ","07AAHPJ4263F1ZU","29ADSFS7643E1ZF","07AFPFS3061K1ZJ","07DGNPS7912H1ZU","09GPCPS1993K1Z3","36AAGCR3475H1Z5","24AFVPJ6559F1ZZ","08AJIPC3749D1ZE","09AQZPG4673N1ZR","06AAIFL6970A1ZE","09AWIPV6333P1ZK","06ABPPY7061D1Z9","09CQTPM5503K1Z8","07AOSPK5497F1ZB","06BFLPK0236F1ZR","09BWOPG8232K1Z0","06AABCD6116E1Z5","09AZAPK0489N1ZW","03AANFH9566P1ZI","03COBPS3285N1ZJ","08CRHPR7278F1Z6","27AHHPM0779Q1ZJ","06AABCR5180Q1ZW","07AGJPJ7869F1ZY","29AQJPB6754B1ZX","27AAKCS7348N1ZI","07ACYPB6984E1Z3","29BGGPS9216M3ZJ","33CCWPS1155G2Z9","08DJKPA6469M1ZL","29AAHCI1279B1ZM","29AQAPV8754G2Z7","24BFCPP7363F2ZE","29APRPC7239M1Z5","09BQUPV4558F1ZX","09AAVPM0714E2ZM","09AGHPD5472A3ZN","09MLIPS1186E1ZJ","19AAACY1265E1ZE","09ECDPA0558L1ZK","07AMFPK0936J1Z1","08BPEPK0205D3ZI","07AIEPV5768N2ZA","06AAECD5981E1ZN","09DNNPK2189D1ZO","36ANTPV6699L1ZH","06BAVPS4495R1Z9","27AKZPG7721P3Z4","19AXMPS5135P1ZI","07CAJPJ3673F1ZM","29ANIPB3917E1Z7","33AXEPV1968P2ZN","29ANUPR8501L1Z2","07AAQPI3110H1ZY","29AACPO7002Q1ZA","06AALFC6000H2ZS","09GGRPS3708G1ZR","19DEQPS3430K1ZU","09AZCPT2936K1ZV","08BRFPS5489C1ZD","07BOPPG4146D3ZZ","06BBLPS6841Q1ZP","27FHTPB2449R1ZG","08EIEPS1270N1ZR","24GINPS6084R1Z0","09AFFPJ5334L1Z7","24AARPT7699F2ZR","03JHHPK4343F1ZH","03AZVPS5727N2ZF","08AQEPT8028K1ZA","29AENPP4864N1ZG","08AAHPG6426H1ZQ","33AJKPK6918J1ZX","07AEWPB7677N1ZI","04AAVFA8302J1ZB","29ANOPB1392F1ZY","09AJDPA8059R1ZL","09ABDPZ7132L1Z1","09BGVPR3816B1Z2","27AAUPG5274G1ZB","07AAZFP5963G1ZG","06DPMPS1649R2ZU","07ASGPD7898D1ZH","07BDRPS8930C1Z4","08FMHPP7337F1ZN","29AKXPR7614N2ZW","07AJZPD0663N1ZM","07AGGPA4193G1ZL","03AKZPB4087D1Z5","09DAOPK4225E1ZN","03BJMPK0883K1ZZ","29AFQPA4344C1ZM","29AHPPA0154R1ZW","09EMAPK5827F1ZZ","08AEKPL1287L1Z0","06AWUPK1036A1ZU","03ABHPU8967E1Z8","03BEEPC0402D1ZQ","03ESXPK3120G1ZS","06ACQPS8308F1Z8","06ASVPK9916C1ZC","06AGYPD5725F1Z8","27AGOPV5573H2ZL","27AIDPJ8645D1Z9","08AGJPG4636M1Z1","29AJCPG3840R1ZR","24DDEPS0509C1Z0","24ADDPC7047F1ZZ","27AGLPL1710B1ZW","24AEMPG7353J1ZA","07BQGPD5514B2ZE","29AGGPT9130L1ZQ","24BVPPP2590B1ZI","07AAOCA1452F1ZU","08AXBPS2706D1ZQ","09EFMPK0212P1Z4","24AAHCI9211P1Z7","07ASWPT7382C1Z0","06FWAPS2436D1ZP","27ATMPN4442N1Z2","24ABEFR0192D1ZK","27ACLFS1908A1ZC","24AACFM7197G1Z4","06AXKPY4115F1ZC","09AHWPB9572D1ZV","09AQDPA7609Q1ZF","29APDPA7400E1ZF","29AGKPJ4302Q1ZY","08APVPA4571L1ZC","06AGMPH6608K1Z5","27AABFE9849G1Z4","29ALLPI8080N1ZA","03ATOPG3214B1ZE","07ODCPS1411J1ZD","06BJXPB7475D1ZW","06AHMPB7251K2Z7","24AAFCT5685E1Z7","06ADBFS7915C1Z9","06BTNPK3080R2ZY","06BOKPS2464B1ZZ","08AAKFK6739N1ZJ","27AICPD6802B1ZX","07APMPM7458P1ZV","29AHTPB3233A1ZO","09AAECV4106B1ZQ","29AAGCN9729A1Z9","22AAUFR4035L1ZV","27AZCPN7613D1ZI","27AACCW2077L2ZX","36AAFFL0748R1ZR","22EIDPP6447P1ZO","09AQAPS0940F1ZZ","05CQDPD5633B1ZH","06CCCPK1417R2ZE","22BUQPK8687J1ZT","09AZNPG5666Q1ZC","29DDHPS9534J1ZP","09ANEPG3721B1ZK","09EJUPK9178Q1ZM","09AVKPS1526N1ZY","37AIEPN6889Q1Z2","07AAECK6931F1ZK","29BZCPS4950B1ZA","03DKBPS7281H1ZZ","08ABLCS3985P1Z8","33AQEPA1013D1Z0","29AGYPN6293N1Z0","29AKTPK6622P1Z6","09APTPK9481K1ZT","09BSBPG4792D1ZR","27ALTPB9807A1Z3","05ACXPA3673N1Z2","07AOSPK5500P1ZE","09BOSPG9315K3Z8","07AVTPS1874Q1ZC","24AHYPA9687Q1Z3","27ETRPS0172K1ZZ","07AAEFG8830E1ZI","29AESPS6456A1ZZ","08DXIPD4698P1ZJ","09AHGPP7269M1ZG","21AAUPM1902F1Z0","09AIGPK2518P1ZU","27ALIPS7968J2Z3","29ARJPG9550H1ZE","24AGIPT9287A1Z3","09AFYPD7482C1Z0","09CLOPR7320B1ZY","05AUSPG7428E2ZH","29AEKFS5592P1ZU","09AEFPD1822C2Z4","05CKWPK7048G1ZO","07BDXPT0767L2ZI","05AJEPK7307D1ZM","09CPLPP7134N1Z2","19ARLPC7570R1ZW","27BPUPS9036L1ZS","07AJXPG7457R1ZZ","07ACYFS6865K1ZY","07AAGCG6765M1ZZ","09RAOPS5796G1ZB","06AAGCL4051M1ZD","24AJUPG7201J1Z4","09ALIPP0229K1ZV","06HBNPS4208B1ZN","23AZOPB1681P1Z1","02AFIPC3085L2ZK","07AAACR2297P1ZT","03AHAPK4499G2ZD","09BFZPG6593K1ZC","03ADRPA0273H1ZX","29AGZPA3345F1Z6","06CHQPK0374Q1ZN","07AEXPN0790D1Z6","27AFCPM5010P2ZB","05EHUPK3382L1ZN","05BUJPG0381A1Z8","24AAAFZ8236F1Z5","19ARBPJ7820P1ZA","06ALUPK3680M1ZD","09GSIPS2566H1Z3","27APBPC0859D2ZB","33BHUPK7625P1ZH","09GOSPS4293R1ZC","09AODPD4047D1ZD","03CMLPK9760J1ZL","07BJJPK9112L1ZW","06JNAPS4143C1Z5","04CZAPA7174E1ZT","09EETPA0065L1Z6","09AFZPA0786M1ZO","09AAFPZ2007F1ZQ","09AAUPQ0131E3ZN","09ALDPA0826E1ZP","27ALYPP5783G1Z5","08MIMPS6621K1ZC","09AHNPK8688C3ZO","29AGQPK9230Q2ZD","03AGOPK7516R1ZR","24AKQPP8044F1ZV","36BSCPM0993H1ZK","09BLFPM2647Q1ZE","27AADPA6347B2Z7","19CPXPS2815D1ZD","09AEZPY0289G1ZH","05BLHPM1135P1ZX","03BWYPS2986Q2Z4","07CYVPG9553R1Z4","07AQZPB3609D1ZV","09AQGPG2543J1ZT","09ACUPC5998B1Z4","07BPIPK3734H1ZU","07QINPS5613A1ZW","32AAACP9568M2ZV","22BCPPN7970Q1ZM","06AAIFC1094Q1Z1","29ABSPL2373A3ZI","07AAEPB0031G1ZL","24AALCD2844H1ZO","24AHPPP3120L1Z7","06AAICA2735P1ZD","24DMEPP9946R1ZY","19AFYPD1470Q1ZM","29ADEPN1927E1ZM","08BCRPY2430A1ZJ","09ALQPG4777R1ZX","22AEHPT5284N3ZU","09APAPS9115B1Z0","07ADIFS3471L1ZM","27AIDPR1237R2ZP","08BCBPB5508C1Z9","24BCOPC7565H1ZE","09AYWPR7023A1Z4","03AIGPV9012R2ZN","09AAICS9073Q1ZA","27AAMFK5874E1ZY","36BZRPB1601D1ZV","08ADPPA4454Q2ZY","03AAGCS6186A2ZK","29AGJPC5462D1ZI","29ARJPC3901E1Z5","08CSIPS7979G1ZS","07APCPC8544E1Z5","27ABIFS3892B1Z0","27AAGFG4047D1ZN","24AAGCK9624B1ZQ","07AJPPK1118H1ZA","06ABECA4652N1ZF","03AGYPP9631Q1ZA","03BKWPS8146J2ZC","09BUTPJ6780L1ZL","24ALIPA6863E2ZA","06CDHPR2408D1ZT","06AAGCH0248A2Z6","06AQCPJ0833E1ZE","27BVJPS3338E1ZD","07AAKCG0794Q1ZU","09BOPPP1910J1ZL","09AAECK2382E1ZL","29ARSPR3315E2ZG","29AAJFJ1610J2ZC","19ARCPD1144M1ZW","27AAICM2744A1ZR"];
+
+/* ---------------- GSTIN rules ---------------- */
+const CS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const GST_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const STATES = {
+  '01':'Jammu & Kashmir','02':'Himachal Pradesh','03':'Punjab','04':'Chandigarh',
+  '05':'Uttarakhand','06':'Haryana','07':'Delhi','08':'Rajasthan','09':'Uttar Pradesh',
+  '10':'Bihar','11':'Sikkim','12':'Arunachal Pradesh','13':'Nagaland','14':'Manipur',
+  '15':'Mizoram','16':'Tripura','17':'Meghalaya','18':'Assam','19':'West Bengal',
+  '20':'Jharkhand','21':'Odisha','22':'Chhattisgarh','23':'Madhya Pradesh','24':'Gujarat',
+  '26':'Dadra & Nagar Haveli and Daman & Diu','27':'Maharashtra','29':'Karnataka','30':'Goa',
+  '31':'Lakshadweep','32':'Kerala','33':'Tamil Nadu','34':'Puducherry',
+  '35':'Andaman & Nicobar Islands','36':'Telangana','37':'Andhra Pradesh','38':'Ladakh',
+  '97':'Other Territory','99':'Centre Jurisdiction'
+};
+const gval = c => (c >= 'A' ? c.charCodeAt(0) - 55 : +c);
+function checkDigit(s14){
+  let tot = 0;
+  for (let i = 0; i < 14; i++){
+    const v = gval(s14[i]) * (i % 2 ? 2 : 1);
+    tot += Math.floor(v / 36) + (v % 36);
+  }
+  return CS[(36 - (tot % 36)) % 36];
+}
+function validate(g){
+  if (g.length !== 15)
+    return {ok:false, kind:'format', issue:`Length ${g.length} characters — GSTIN must be exactly 15`};
+  if (!GST_RE.test(g)){
+    const m = [];
+    if (!/^[0-9]{2}/.test(g)) m.push('first 2 must be digits (state code)');
+    if (!/^[0-9]{2}[A-Z]{5}/.test(g)) m.push('next 5 must be capital letters (PAN series)');
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}/.test(g)) m.push('next 4 must be digits (PAN number)');
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]/.test(g)) m.push('PAN holder letter must be A-Z');
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]/.test(g)) m.push('entity number must be 1-9 or A-Z');
+    if (!/Z$/.test(g.slice(0,14) + 'Z') || g[13] !== 'Z') m.push('position 14 must be Z');
+    return {ok:false, kind:'format', issue:m[0] || 'Invalid GSTIN format'};
+  }
+  const exp = checkDigit(g.slice(0,14));
+  if (exp !== g[14])
+    return {ok:false, kind:'checksum',
+      issue:`Check digit mismatch — expected ${exp}, found ${g[14]}`,
+      expected:exp, suggest:g.slice(0,14) + exp};
+  return {ok:true, kind:'ok', issue:'Valid GSTIN (format + check digit OK)'};
+}
+
+/* ---------------- state ---------------- */
+let results = [];
+const $ = id => document.getElementById(id);
+
+function parseInput(){
+  const toks = $('input').value.toUpperCase().split(/[\s,;|]+/).map(s => s.trim()).filter(Boolean);
+  const seen = new Set(), out = [];
+  for (const t of toks){ if (!seen.has(t)){ seen.add(t); out.push(t); } }
+  return out;
+}
+
+function renderStats(){
+  const gs = parseInput();
+  const el = $('parseStats');
+  if (!gs.length){ el.textContent = 'No GSTINs entered'; return; }
+  let ok = 0, ck = 0, fm = 0;
+  for (const g of gs){
+    const v = validate(g);
+    if (v.ok) ok++; else if (v.kind === 'checksum') ck++; else fm++;
+  }
+  el.innerHTML =
+    `<span><b>${gs.length}</b> GSTIN${gs.length > 1 ? 's' : ''}</span>` +
+    `<span class="pill ok">${ok} valid</span>` +
+    (ck ? `<span class="pill warn">${ck} checksum mismatch</span>` : '') +
+    (fm ? `<span class="pill bad">${fm} bad format</span>` : '');
+}
+
+function runValidate(){
+  const gs = parseInput();
+  if (!gs.length){ toast('Paste at least one GSTIN first'); return; }
+  results = gs.map(g => Object.assign({gstin:g}, validate(g)));
+  renderRows();
+  const bad = results.filter(r => !r.ok).length;
+  toast(bad ? `Validated ${results.length} — ${bad} need attention` : `All ${results.length} GSTINs are valid`);
+}
+function renderRows(){
+  const tb = $('tbody');
+  if (!results.length){
+    tb.innerHTML = '<tr><td colspan="5" class="empty">Results will appear here after you validate.</td></tr>';
+    $('countPill').style.display = 'none';
+    $('btnExport').disabled = true; $('btnCsv').disabled = true;
+    return;
+  }
+  let html = '';
+  results.forEach((r, i) => {
+    const state = STATES[r.gstin.slice(0,2)] || ('State ' + r.gstin.slice(0,2));
+    const lbl = r.ok ? 'Valid' : (r.kind === 'checksum' ? 'Checksum mismatch' : 'Invalid format');
+    const cls = r.ok ? 'valid' : r.kind;
+    let detail = r.issue;
+    if (r.suggest) detail += ` → suggested: <b>${r.suggest}</b>`;
+    html += `<tr>
+      <td>${i + 1}</td>
+      <td class="gstin">${esc(r.gstin)}</td>
+      <td><span class="st ${cls}">${lbl}</span></td>
+      <td>${esc(state)}</td>
+      <td>${detail}</td>
+    </tr>`;
+  });
+  tb.innerHTML = html;
+  const pill = $('countPill');
+  pill.style.display = '';
+  const good = results.filter(r => r.ok).length;
+  pill.textContent = `${good}/${results.length} valid`;
+  $('btnExport').disabled = false;
+  $('btnCsv').disabled = false;
+}
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function loadFullList(){
+  $('input').value = FULL_LIST.join('\n');
+  renderStats(); runValidate();
+}
+function loadSample(){
+  $('input').value = [
+    '33AAACI7351P1ZA',
+    '07AABCI3613B1Z8',
+    '27AACU0564G1ZH',
+    '07ACYPP6984E1Z3',
+    '09AWVIPV6333P1ZK',
+    '24AAAFZ8236E1Z5'
+  ].join('\n');
+  renderStats(); runValidate();
+}
+function clearAll(){
+  $('input').value = '';
+  results = [];
+  renderStats(); renderRows();
+}
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+/* ---------------- CSV ---------------- */
+function csvEscape(v){
+  v = v == null ? '' : String(v);
+  return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function csvText(){
+  const head = ['S.No.','GSTIN','Status','State Code','State Name','Issue / Suggestion'];
+  const lines = [head.map(csvEscape).join(',')];
+  results.forEach((r, i) => {
+    const state = STATES[r.gstin.slice(0,2)] || '';
+    const lbl = r.ok ? 'Valid' : (r.kind === 'checksum' ? 'Checksum mismatch' : 'Invalid format');
+    const detail = r.suggest ? r.issue + ' → suggested: ' + r.suggest : r.issue;
+    lines.push([i+1, r.gstin, lbl, r.gstin.slice(0,2), state, detail].map(csvEscape).join(','));
+  });
+  return lines.join('\n');
+}
+function copyCsv(){
+  if (!results.length){ toast('No results yet'); return; }
+  const text = csvText();
+  const done = msg => toast(msg);
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text)
+      .then(() => done(`CSV copied (${results.length} rows) — open Excel and press Ctrl+V`))
+      .catch(() => legacyCopy(text, done));
+  } else legacyCopy(text, done);
+}
+function legacyCopy(text, done){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch(e) {}
+  ta.remove();
+  done(ok ? 'CSV copied — open Excel and press Ctrl+V' : 'Copy blocked — select the table and copy manually');
+}
+
+/* ---------------- built-in XLSX writer (stored ZIP, no libraries) --------- */
+function crc32(bytes){
+  let t = crc32.table;
+  if (!t){
+    t = crc32.table = [];
+    for (let n = 0; n < 256; n++){
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+  }
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) crc = t[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files){
+  const enc = new TextEncoder();
+  const now = new Date();
+  const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  const chunks = [], central = [];
+  let offset = 0;
+  for (const f of files){
+    const nameB = enc.encode(f.name);
+    const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
+    const crc = crc32(data);
+    const lh = new Uint8Array(30 + nameB.length);
+    const dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);   // version needed
+    dv.setUint16(6, 0, true);    // flags
+    dv.setUint16(8, 0, true);    // method = stored
+    dv.setUint16(10, dosTime, true);
+    dv.setUint16(12, dosDate, true);
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, data.length, true);
+    dv.setUint32(22, data.length, true);
+    dv.setUint16(26, nameB.length, true);
+    dv.setUint16(28, 0, true);
+    lh.set(nameB, 30);
+    chunks.push(lh, data);
+
+    const ch = new Uint8Array(46 + nameB.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);   // version made by
+    cv.setUint16(6, 20, true);   // version needed
+    cv.setUint16(8, 0, true);    // flags
+    cv.setUint16(10, 0, true);   // method
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameB.length, true);
+    cv.setUint32(42, offset, true);
+    ch.set(nameB, 46);
+    central.push(ch);
+    offset += lh.length + data.length;
+  }
+  let cSize = 0;
+  for (const c of central) cSize += c.length;
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cSize, true);
+  ev.setUint32(16, offset, true);
+  return new Blob(chunks.concat(central, [eocd]),
+    {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xe = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+  .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+function colName(i){
+  let s = ''; i++;
+  while (i > 0){ const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
+  return s;
+}
+function sheetXml(rows){
+  let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
+  rows.forEach((row, r) => {
+    x += '<row r="' + (r + 1) + '">';
+    row.forEach((v, c) => {
+      const ref = colName(c) + (r + 1);
+      if (typeof v === 'number') x += '<c r="' + ref + '"><v>' + v + '</v></c>';
+      else x += '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xe(v) + '</t></is></c>';
+    });
+    x += '</row>';
+  });
+  return x + '</sheetData></worksheet>';
+}
+function buildXlsx(){
+  const preLbl = {ok:'Valid', checksum:'Checksum mismatch', format:'Invalid format'};
+  const rows = [['S.No.','GSTIN','Status','Issue / Suggestion','Expected Check Digit','State Code','State Name']];
+  results.forEach((r, i) => {
+    rows.push([
+      i + 1, r.gstin,
+      preLbl[r.kind] || r.kind,
+      r.suggest ? r.issue + ' → suggested: ' + r.suggest : r.issue,
+      r.expected || '',
+      r.gstin.slice(0,2),
+      STATES[r.gstin.slice(0,2)] || ''
+    ]);
+  });
+  const good = results.filter(r => r.ok).length;
+  const ck = results.filter(r => r.kind === 'checksum').length;
+  const fm = results.filter(r => r.kind === 'format').length;
+  const summary = [
+    ['GSTIN Validation Report (Offline)'],
+    [''],
+    ['Mode', 'Offline — format + mod-36 check digit (no GST portal lookup)'],
+    ['Date', new Date().toISOString().slice(0,10)],
+    ['Total GSTINs', results.length],
+    ['Valid', good],
+    ['Checksum mismatch', ck],
+    ['Invalid format', fm]
+  ];
+  const files = [
+    {name:'[Content_Types].xml', data:
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '</Types>'},
+    {name:'_rels/.rels', data:
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '</Relationships>'},
+    {name:'xl/workbook.xml', data:
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets><sheet name="GSTIN Validation" sheetId="1" r:id="rId1"/>' +
+      '<sheet name="Summary" sheetId="2" r:id="rId2"/></sheets></workbook>'},
+    {name:'xl/_rels/workbook.xml.rels', data:
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>' +
+      '</Relationships>'},
+    {name:'xl/worksheets/sheet1.xml', data: sheetXml(rows)},
+    {name:'xl/worksheets/sheet2.xml', data: sheetXml(summary)}
+  ];
+  return zipStore(files);
+}
+function exportXlsx(){
+  if (!results.length){ toast('No results yet — validate first'); return; }
+  try {
+    const blob = buildXlsx();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'GSTIN_Validation_Offline.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(`Excel exported — ${results.length} rows (${results.filter(r=>r.ok).length} valid)`);
+  } catch(e){
+    toast('Export failed: ' + e.message + ' — use Copy CSV instead');
+  }
+}
+
+$('input').addEventListener('input', () => {
+  clearTimeout(window._st);
+  window._st = setTimeout(renderStats, 250);
+});
+renderStats();
+</script>
+</body>
+</html>

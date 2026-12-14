@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+exports/
+export_*.xlsx
+cloudflared
+.DS_Store

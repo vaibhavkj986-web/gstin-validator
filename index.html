@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GSTIN Validator — GST Portal Lookup &amp; Excel Export</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#1b2430; --muted:#66707f;
+    --line:#e3e8f0; --brand:#14509b; --brand2:#0d3c78;
+    --green:#137a3f; --greenbg:#e3f6ea; --amber:#9a6700; --amberbg:#fff3d6;
+    --red:#b3261e; --redbg:#fdeceb; --blue:#0b57d0; --bluebg:#e8f0fe;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  header{background:linear-gradient(135deg,var(--brand2),var(--brand));
+    color:#fff;padding:22px 0 20px;box-shadow:0 2px 8px rgba(13,60,120,.25)}
+  header .wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+  header h1{margin:0;font-size:24px;letter-spacing:.2px}
+  header p{margin:6px 0 0;opacity:.85;font-size:13.5px}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+  .card h2{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+  .card h2 .num{background:var(--brand);color:#fff;width:22px;height:22px;border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;flex:none}
+  textarea{width:100%;min-height:130px;resize:vertical;padding:12px 14px;border:1.5px solid var(--line);
+    border-radius:8px;font:14px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);background:#fbfcfe}
+  textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(20,80,155,.12)}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  button{border:none;border-radius:8px;padding:10px 18px;font-size:14.5px;font-weight:600;
+    cursor:pointer;transition:.15s;background:#e9edf3;color:var(--ink)}
+  button:hover:not(:disabled){filter:brightness(.96)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--brand);color:#fff}
+  button.primary:hover:not(:disabled){background:var(--brand2);filter:none}
+  button.danger{background:var(--redbg);color:var(--red)}
+  button.ghost{background:transparent;border:1.5px solid var(--line);color:var(--muted)}
+  .stats{font-size:13.5px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .stats b{color:var(--ink)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:600}
+  .pill.ok{background:var(--greenbg);color:var(--green)}
+  .pill.warn{background:var(--amberbg);color:var(--amber)}
+  .pill.bad{background:var(--redbg);color:var(--red)}
+  .pill.info{background:var(--bluebg);color:var(--blue)}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+  /* progress */
+  #progBox{display:none;margin-top:14px}
+  .bar{height:10px;background:#e9edf3;border-radius:99px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2e7d51,#137a3f);
+    transition:width .4s;border-radius:99px}
+  .progtext{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:7px}
+  /* table */
+  .tablewrap{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:8px}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:940px}
+  thead th{position:sticky;top:0;background:#f0f3f9;color:#394457;font-size:12.5px;text-align:left;
+    padding:10px 10px;border-bottom:2px solid var(--line);white-space:nowrap;z-index:2}
+  tbody td{padding:9px 10px;border-bottom:1px solid #eef1f6;vertical-align:top}
+  tbody tr:hover{background:#f7f9fd}
+  td.gstin{font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:nowrap}
+  td.name{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+  .st.active{background:var(--greenbg);color:var(--green)}
+  .st.cancelled{background:var(--redbg);color:var(--red)}
+  .st.suspended{background:var(--amberbg);color:var(--amber)}
+  .st.other{background:var(--bluebg);color:var(--blue)}
+  .st.pending{background:#eef1f6;color:var(--muted)}
+  .st.notfound{background:var(--redbg);color:var(--red)}
+  .empty{padding:26px;text-align:center;color:var(--muted);font-size:14px}
+  #banner{display:none;background:var(--redbg);color:var(--red);border:1px solid #f3c2be;
+    border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  footer{max-width:1100px;margin:8px auto 26px;padding:0 20px;color:var(--muted);font-size:12.5px;text-align:center}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+    background:#1b2430;color:#fff;padding:11px 20px;border-radius:9px;font-size:14px;
+    box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.3s;z-index:50}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>GSTIN Validator</h1>
+    <p>Format &amp; checksum validation + live lookup on the GST Portal (Search Taxpayer) · export results to Excel</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="banner"></div>
+
+  <div class="card">
+    <h2><span class="num">1</span> Enter GSTINs</h2>
+    <textarea id="input" spellcheck="false" placeholder="Paste GSTINs here — one per line, or separated by commas / spaces&#10;&#10;e.g.&#10;33AAACI7351P1ZA&#10;27AAACU0564G1ZH, 07AABCI3613B1Z8"></textarea>
+    <div class="row">
+      <button class="primary" id="btnValidate" onclick="startValidation()">Validate on GST Portal</button>
+      <button class="ghost" onclick="loadFullList()">Load 513 GSTINs</button>
+      <button class="ghost" onclick="loadSample()">Load sample</button>
+      <button class="ghost" onclick="clearAll()">Clear</button>
+      <span class="stats" id="parseStats">No GSTINs entered</span>
+    </div>
+    <div class="hint">
+      Instant check: every GSTIN is verified offline against the GSTIN format and mod-36 check-digit rule,
+      then looked up live on <b>services.gst.gov.in</b> for trade name, registration status and full details.
+      A 6-digit captcha is solved automatically for each lookup (~2–4 s per GSTIN).
+    </div>
+    <div id="progBox">
+      <div class="bar"><i id="progBar"></i></div>
+      <div class="progtext">
+        <span id="progLabel">Starting…</span>
+        <span id="progEta"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0"><span class="num">2</span> Results <span class="pill info" id="countPill" style="display:none"></span></h2>
+      <div class="row" style="margin:0">
+        <button class="danger" id="btnCancel" style="display:none" onclick="cancelJob()">Stop</button>
+        <button class="primary" id="btnExport" disabled onclick="exportExcel()">⬇ Export Excel</button>
+        <button class="ghost" id="btnCsv" disabled onclick="copyCsv()">📋 Copy CSV</button>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>GSTIN</th><th>Check</th><th>Trade Name</th>
+            <th>Status</th><th>Registered</th><th>Constitution</th>
+            <th>Address</th><th>Portal Result</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="9" class="empty">Results will appear here after you validate.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Data source: GST Portal Search Taxpayer API (services.gst.gov.in). For reference/verification only ·
+  Session results are kept in memory — export before closing.
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* ---------------- GSTIN format + mod-36 check digit (client-side) -------- */
+const CS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const GST_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const gval = c => (c >= 'A' ? c.charCodeAt(0) - 55 : +c);
+function checkDigit(s14){
+  let tot = 0;
+  for (let i = 0; i < 14; i++){
+    const v = gval(s14[i]) * (i % 2 ? 2 : 1);
+    tot += Math.floor(v / 36) + (v % 36);
+  }
+  return CS[(36 - (tot % 36)) % 36];
+}
+function precheck(g){
+  if (!GST_RE.test(g)) return 'format';
+  if (checkDigit(g.slice(0, 14)) !== g[14]) return 'checksum';
+  return 'ok';
+}
+
+/* ---------------- state ------------------------------------------------- */
+let jobId = null, jobIds = [], pollTimer = null, results = [], startedAt = 0, lastStatus = '';
+let pollFails = 0;
+async function fetchRetry(url, opts, tries){
+  tries = tries || 3;
+  for (let i = 0; i < tries; i++){
+    try { return await fetch(url, opts); }
+    catch(e){
+      if (i === tries - 1) throw e;
+      await new Promise(r => setTimeout(r, 2500 * (i + 1)));
+    }
+  }
+}
+const $ = id => document.getElementById(id);
+
+function parseInput(){
+  const raw = $('input').value.toUpperCase();
+  const toks = raw.split(/[\s,;|]+/).map(s => s.trim()).filter(Boolean);
+  const seen = new Set(), out = [];
+  for (const t of toks){ if (!seen.has(t)){ seen.add(t); out.push(t); } }
+  return out;
+}
+
+function renderStats(){
+  const gs = parseInput();
+  const el = $('parseStats');
+  if (!gs.length){ el.textContent = 'No GSTINs entered'; return; }
+  let ok = 0, ck = 0, fm = 0;
+  for (const g of gs){
+    const p = precheck(g);
+    if (p === 'ok') ok++; else if (p === 'checksum') ck++; else fm++;
+  }
+  el.innerHTML =
+    `<span><b>${gs.length}</b> GSTIN${gs.length > 1 ? 's' : ''}</span>` +
+    `<span class="pill ok">${ok} valid</span>` +
+    (ck ? `<span class="pill warn">${ck} checksum mismatch</span>` : '') +
+    (fm ? `<span class="pill bad">${fm} bad format</span>` : '');
+}
+
+/* ---------------- rows -------------------------------------------------- */
+function statusCell(r){
+  if (r.pending){
+    return (lastStatus === 'done' || lastStatus === 'cancelled' || lastStatus === 'error')
+      ? '<span class="st pending">not validated</span>'
+      : '<span class="st pending">queued…</span>';
+  }
+  if (!r.found){
+    const ec = r.errorCode || '';
+    const lbl = (ec === 'SWEB_9035' || ec === 'SWEB_9032') ? 'NOT FOUND'
+      : ec === 'CAPTCHA_FAIL' ? 'captcha failed'
+      : ec === 'PORTAL_UNREACHABLE' ? 'portal unreachable'
+      : ec ? ec : 'not found';
+    return `<span class="st notfound">${lbl}</span>`;
+  }
+  const s = (r.data.sts || '').toLowerCase();
+  let cls = 'other';
+  if (s.startsWith('active')) cls = 'active';
+  else if (s.includes('cancel')) cls = 'cancelled';
+  else if (s.includes('suspend')) cls = 'suspended';
+  return `<span class="st ${cls}">${esc(r.data.sts || '-')}</span>`;
+}
+function preCell(p){
+  if (p === 'ok') return '<span class="pill ok">valid</span>';
+  if (p === 'checksum') return '<span class="pill warn">checksum</span>';
+  if (p === 'format') return '<span class="pill bad">format</span>';
+  return '-';
+}
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function renderRows(){
+  const tb = $('tbody');
+  if (!results.length){
+    tb.innerHTML = '<tr><td colspan="9" class="empty">Results will appear here after you validate.</td></tr>';
+    $('countPill').style.display = 'none';
+    $('btnExport').disabled = true;
+    $('btnCsv').disabled = true;
+    return;
+  }
+  let html = '';
+  results.forEach((r, i) => {
+    const d = r.data || {};
+    html += `<tr>
+      <td>${i + 1}</td>
+      <td class="gstin">${esc(r.gstin)}</td>
+      <td>${preCell(r.pre)}</td>
+      <td class="name" title="${esc(d.tradeNam)}">${esc(d.tradeNam || '—')}</td>
+      <td>${statusCell(r)}</td>
+      <td>${esc(d.rgdt || '—')}</td>
+      <td class="name" title="${esc(d.ctb)}">${esc(d.ctb || '—')}</td>
+      <td class="name" title="${esc(d.adr)}">${esc(d.adr || '—')}</td>
+      <td>${r.found ? 'Found on portal'
+          : esc(r.message || r.errorCode || '—')}</td>
+    </tr>`;
+  });
+  tb.innerHTML = html;
+  const pill = $('countPill');
+  pill.style.display = '';
+  const found = results.filter(r => r.found).length;
+  const processed = results.filter(r => !r.pending).length;
+  pill.textContent = `${found}/${processed} found on portal` +
+    (processed < results.length ? ` · ${results.length - processed} pending` : '');
+  $('btnExport').disabled = processed === 0;
+  $('btnCsv').disabled = processed === 0;
+}
+
+/* ---------------- validation job ---------------------------------------- */
+function jres(r){
+  return r.text().then(t => {
+    try { return JSON.parse(t); }
+    catch(e){
+      throw new Error('Backend not reachable (response: "' + String(t).slice(0,60) +
+        '"). Press Ctrl+F5 to refresh this page, then try again.');
+    }
+  });
+}
+async function pingBackend(){
+  for (let attempt = 0; attempt < 3; attempt++){
+    try{
+      const r = await fetchRetry('/api/ping', null, 2);
+      const j = await r.json();
+      if (j.ok){
+        $('banner').style.display = 'none';
+        $('btnValidate').disabled = false;
+        return;
+      }
+    } catch(e) {}
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  const b = $('banner');
+  b.style.display = 'block';
+  b.textContent = 'Backend not reachable right now — if the page loaded, it may be a brief ' +
+    'connection drop. It will recover on its own; you can also press Ctrl+F5 to retry.';
+}
+function startValidation(){
+  const gstins = parseInput();
+  if (!gstins.length){ toast('Paste at least one GSTIN first'); return; }
+
+  // client-side pre-render (instant feedback)
+  results = gstins.map(g => ({gstin: g, pre: precheck(g), pending: true}));
+  renderRows();
+
+  $('btnValidate').disabled = true;
+  $('btnCancel').style.display = '';
+  $('progBox').style.display = 'block';
+  $('progBar').style.width = '0%';
+  $('progLabel').textContent = 'Starting job…';
+  $('progEta').textContent = '';
+  startedAt = Date.now();
+
+  fetchRetry('/api/validate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({gstins})
+  })
+    .then(jres)
+    .then(j => {
+      if (j.error) throw new Error(j.error);
+      jobId = j.job;
+      jobIds.push(j.job);
+      pollFails = 0;
+      poll();
+    })
+    .catch(e => { fail(e.message); });
+}
+
+function poll(){
+  if (!jobId) return;
+  fetchRetry(`/api/job/${jobId}?offset=0&ts=${Date.now()}`)
+    .then(jres)
+    .then(j => {
+      if (j.error) throw new Error(j.error);
+      // merge new results (server returns from offset 0; overwrite all known)
+      if (j.new && j.new.length){
+        for (const rec of j.new){
+          const idx = results.findIndex(x => x.gstin === rec.gstin);
+          if (idx >= 0) results[idx] = rec; else results.push(rec);
+        }
+        renderRows();
+      }
+      const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
+      $('progBar').style.width = pct + '%';
+      lastStatus = j.status;
+      $('progLabel').textContent =
+        j.status === 'running'
+          ? `Validating… ${j.done}/${j.total}` + (j.current ? ` · ${j.current}` : '')
+          : j.status === 'queued' ? 'Waiting in queue…'
+          : j.status.toUpperCase();
+      const elapsed = (Date.now() - startedAt) / 1000;
+      if (j.done > 0 && j.done < j.total){
+        const eta = Math.max(0, (elapsed / j.done) * (j.total - j.done));
+        $('progEta').textContent =
+          `elapsed ${fmtT(elapsed)} · about ${fmtT(eta)} left`;
+      } else {
+        $('progEta').textContent = `elapsed ${fmtT(elapsed)}`;
+      }
+      if (j.status === 'done' || j.status === 'cancelled' || j.status === 'error'){
+        pollTimer = null;
+        $('btnValidate').disabled = false;
+        $('btnCancel').style.display = 'none';
+        if (j.status === 'done'){
+          const found = results.filter(r => r.found).length;
+          $('progLabel').textContent = `Done — ${found}/${j.total} found on portal`;
+          toast(`Validated ${j.total} GSTINs — ${found} found`);
+        } else if (j.status === 'cancelled'){
+          $('progLabel').textContent = 'Stopped by user';
+        } else {
+          fail(j.error || 'Job failed');
+        }
+      } else {
+        pollFails = 0;
+        pollTimer = setTimeout(poll, 1200);
+      }
+    })
+    .catch(e => {
+      pollFails++;
+      if (pollFails > 6){ fail(e.message); }
+      else { pollTimer = setTimeout(poll, 3500); }
+    });
+}
+
+function fmtT(s){
+  s = Math.round(s);
+  const m = Math.floor(s / 60), r = s % 60;
+  return m ? `${m}m ${r}s` : `${r}s`;
+}
+
+function cancelJob(){
+  if (!jobId) return;
+  const done = results.filter(r => !r.pending).length;
+  if (!confirm(`Stop now? Only ${done} of ${results.length} GSTINs have been validated so far.\n\nThe rest will be marked "not validated" and left out of your Excel export.`)) return;
+  fetchRetry('/api/cancel', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({job: jobId})
+  }).catch(() => {});
+  toast('Stopping after current lookup…');
+}
+
+function fail(msg){
+  clearTimeout(pollTimer); pollTimer = null; jobId = null;
+  $('btnValidate').disabled = false;
+  $('btnCancel').style.display = 'none';
+  const b = $('banner');
+  b.style.display = 'block';
+  b.textContent = 'Error: ' + msg;
+  $('progLabel').textContent = 'Failed';
+}
+
+/* ---------------- export ------------------------------------------------- */
+function processedRows(){
+  return results.filter(r => !r.pending);
+}
+function exportExcel(){
+  const rows = processedRows();
+  if (!rows.length){ toast('No validated rows yet — run a validation first'); return; }
+  const skipped = results.length - rows.length;
+  const msg = skipped
+    ? `Excel: ${rows.length} validated rows (${skipped} not yet validated — excluded). If no file appeared, use Copy CSV.`
+    : `Excel download started (${rows.length} rows). If no file appeared, the preview blocked it — use Copy CSV, or open the preview in a full browser tab.`;
+  const fireAnchor = url => {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'GSTIN_Validation_Report.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast(msg);
+  };
+  const postFallback = () => {
+    fetchRetry('/api/export', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({results: rows})
+    })
+      .then(r => {
+        if (!r.ok) throw new Error('export failed (' + r.status + ')');
+        return r.blob();
+      })
+      .then(blob => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'GSTIN_Validation_Report.xlsx';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        toast(msg);
+      })
+      .catch(e => toast('Export failed: ' + e.message + ' — use Copy CSV instead.'));
+  };
+  if (jobIds.length){
+    const url = '/api/export?job=' + jobIds.join(',');
+    fetchRetry(url)
+      .then(r => (r.ok && (r.headers.get('content-type') || '').includes('spreadsheetml'))
+        ? fireAnchor(url) : postFallback())
+      .catch(() => postFallback());
+  } else {
+    postFallback();
+  }
+}
+function csvEscape(v){
+  v = v == null ? '' : String(v);
+  return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function copyCsv(){
+  const rows = processedRows();
+  if (!rows.length){ toast('No validated rows yet'); return; }
+  const head = ['S.No.','GSTIN','Format & Checksum','Trade Name','Legal Name of Business','Status',
+    'Date of Registration','Constitution of Business','Type of Taxpayer','Principal Place of Business',
+    'Nature of Business','Jurisdiction - State (GST)','Jurisdiction - Centre (CBIC)','Cancellation Date',
+    'e-Invoice Applicable','Aadhaar Verification','e-KYC Verification','Composition Type',
+    'Field Visit Conducted','GST Portal Lookup Result'];
+  const preLbl = {ok:'Valid', checksum:'Checksum mismatch', format:'Invalid format'};
+  const lines = [head.map(csvEscape).join(',')];
+  rows.forEach((r, i) => {
+    const d = r.data || {};
+    const lookup = r.found ? 'Found on GST portal'
+      : (r.errorCode === 'SWEB_9035' || r.errorCode === 'SWEB_9032') ? 'Not found (invalid GSTIN)'
+      : r.errorCode ? String(r.errorCode) : 'Not validated';
+    const vals = [i+1, r.gstin, preLbl[r.pre] || r.pre || '', d.tradeNam||'', d.lgnm||'',
+      r.found ? (d.sts||'') : 'NOT FOUND', d.rgdt||'', d.ctb||'', d.dty||'', d.adr||'', d.nba||'',
+      d.stj||'', d.ctj||'', d.cxdt||'', d.einvoiceStatus||'', d.adhrVFlag||'', d.ekycVFlag||'',
+      d.cmpRt||'', d.isFieldVisitConducted||'', lookup];
+    lines.push(vals.map(csvEscape).join(','));
+  });
+  const text = lines.join('\n');
+  const done = msg => toast(msg);
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text)
+      .then(() => done(`CSV copied (${rows.length} rows) — open Excel and press Ctrl+V`))
+      .catch(() => legacyCopy(text, done));
+  } else legacyCopy(text, done);
+}
+function legacyCopy(text, done){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch(e) {}
+  ta.remove();
+  done(ok ? 'CSV copied — open Excel and press Ctrl+V' : 'Copy blocked — select the table and copy manually');
+}
+
+/* ---------------- misc --------------------------------------------------- */
+function loadSample(){
+  $('input').value = [
+    '33AAACI7351P1ZA',
+    '07AABCI3613B1Z8',
+    '27AAACU0564G1ZH',
+    '24AAAFZ8236F1Z5',
+    '09AWIPV6333P1ZK',
+    '27AAACA7777M1ZX'
+  ].join('\n');
+  renderStats();
+}
+function loadFullList(){
+  fetchRetry('/api/full-list')
+    .then(jres)
+    .then(j => {
+      if (j.error) throw new Error(j.error);
+      $('input').value = j.gstins.join('\n');
+      renderStats();
+      toast(`Loaded ${j.gstins.length} corrected GSTINs`);
+    })
+    .catch(e => toast('Could not load list: ' + e.message));
+}
+function clearAll(){
+  $('input').value = '';
+  results = []; jobId = null; jobIds = []; lastStatus = '';
+  if (pollTimer){ clearTimeout(pollTimer); pollTimer = null; }
+  $('progBox').style.display = 'none';
+  $('banner').style.display = 'none';
+  $('btnValidate').disabled = false;
+  $('btnCancel').style.display = 'none';
+  renderStats(); renderRows();
+}
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+$('input').addEventListener('input', () => {
+  clearTimeout(window._st);
+  window._st = setTimeout(renderStats, 250);
+});
+renderStats();
+pingBackend();
+</script>
+</body>
+</html>
